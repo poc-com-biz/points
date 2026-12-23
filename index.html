@@ -28,103 +28,131 @@
   .small-btns button { border:1px solid #d6d9e4; background:transparent; border-radius:8px; padding:4px 8px; cursor:pointer; }
   .empty { text-align:center; color:var(--muted); padding:32px 0; }
   .hist { color:var(--muted); font-size:.8rem; margin-top:8px; min-height:1em; }
+  #err { display:none; background:#fde8e8; color:#a02324; border:1px solid #f3c1c3; border-radius:10px; padding:10px 12px; font-size:.85rem; max-width:720px; margin:0 auto 12px; word-break:break-all; }
 </style>
 </head>
 <body>
+<div id="err"></div>
 <header>
-  <h1>🎯 Compteur de points</h1>
-  <button onclick="resetAll()">Tout supprimer</button>
+  <h1>Compteur de points</h1>
+  <button id="resetAllBtn" type="button">Tout supprimer</button>
 </header>
 <main>
   <div class="add-bar">
-    <input id="newName" placeholder="Nom du joueur" onkeydown="if(event.key==='Enter')addPlayer()">
-    <button onclick="addPlayer()">+ Joueur</button>
+    <input id="newName" placeholder="Nom du joueur">
+    <button id="addPlayerBtn" type="button">+ Joueur</button>
   </div>
   <div id="players"></div>
   <div id="empty" class="empty">Ajoutez des joueurs pour commencer.</div>
 </main>
 <script>
-let players = [];
+"use strict";
+window.addEventListener("error", function(e){
+  var b = document.getElementById("err");
+  if (b) { b.style.display = "block"; b.textContent = "Erreur : " + (e.message || e.error); }
+});
+
+var players = [];
 try {
-  const raw = localStorage.getItem('cp_players') || '[]';
-  players = JSON.parse(raw);
-  if (!Array.isArray(players)) players = [];
-} catch (e) {
-  players = [];
-  try { localStorage.removeItem('cp_players'); } catch (e2) {}
-}
+  var raw = localStorage.getItem("cp_players") || "[]";
+  var parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) players = parsed;
+} catch (e) { players = []; }
+
 function save(){
-  try { localStorage.setItem('cp_players', JSON.stringify(players)); } catch (e) {}
+  try { localStorage.setItem("cp_players", JSON.stringify(players)); } catch (e) {}
   render();
 }
 function addPlayer(){
-  const el = document.getElementById('newName');
-  const name = (el && el.value.trim()) || ('Joueur ' + (players.length + 1));
+  var el = document.getElementById("newName");
+  var name = (el && el.value.trim()) || ("Joueur " + (players.length + 1));
   players.push({ name: name, score: 0, hist: [] });
-  if (el) el.value = '';
+  if (el) el.value = "";
   save();
 }
 function addPoints(i){
-  const p = players[i];
-  const el = document.getElementById('delta_' + i);
+  var p = players[i];
+  var el = document.getElementById("delta_" + i);
   if (!p || !el) return;
-  const n = parseInt(el.value, 10);
+  var n = parseInt(el.value, 10);
   if (isNaN(n)) return;
   p.score += n;
-  p.hist.push((n > 0 ? '+' : '') + n);
-  el.value = '';
+  p.hist.push((n > 0 ? "+" : "") + n);
+  el.value = "";
   save();
 }
 function undo(i){
-  const p = players[i];
+  var p = players[i];
   if (!p || !p.hist.length) return;
-  const last = p.hist.pop();
-  p.score -= parseInt(last, 10);
+  p.score -= parseInt(p.hist.pop(), 10);
   save();
 }
 function rename(i, v){
-  if (players[i]) players[i].name = v || ('Joueur ' + (i + 1));
+  if (players[i]) players[i].name = v || ("Joueur " + (i + 1));
   save();
 }
 function removePlayer(i){
   players.splice(i, 1);
   save();
 }
-function resetAll(){
-  if (confirm('Supprimer tous les joueurs ?')) { players = []; save(); }
-}
 function esc(s){
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 }
 function render(){
-  const box = document.getElementById('players');
-  const empty = document.getElementById('empty');
+  var box = document.getElementById("players");
+  var empty = document.getElementById("empty");
   if (!box || !empty) return;
-  empty.style.display = players.length ? 'none' : 'block';
-  box.innerHTML = '';
+  empty.style.display = players.length ? "none" : "block";
+  box.innerHTML = "";
   players.forEach(function(p, i){
-    const d = document.createElement('div');
-    d.className = 'player';
-    d.innerHTML =
-      '<div class="player-top">' +
-        '<input class="player-name" value="' + esc(p.name) + '" onchange="rename(' + i + ', this.value)">' +
-        '<div class="small-btns">' +
-          '<button onclick="undo(' + i + ')" title="Annuler le dernier ajout">&#8617;</button>' +
-          '<button onclick="removePlayer(' + i + ')" title="Supprimer">&#10005;</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="score-line">' +
-        '<div class="score">' + p.score + '</div>' +
-        '<div class="delta">' +
-          '<input id="delta_' + i + '" type="number" inputmode="numeric" placeholder="49" onkeydown="if(event.key===\'Enter\')addPoints(' + i + ')">' +
-          '<button onclick="addPoints(' + i + ')">Ajouter</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="hist">' + p.hist.slice(-8).join(' &#183; ') + '</div>';
+    var d = document.createElement("div");
+    d.className = "player";
+
+    var top = document.createElement("div");
+    top.className = "player-top";
+    var nameInput = document.createElement("input");
+    nameInput.className = "player-name";
+    nameInput.value = p.name;
+    nameInput.addEventListener("change", function(){ rename(i, nameInput.value); });
+    var btns = document.createElement("div");
+    btns.className = "small-btns";
+    var undoBtn = document.createElement("button");
+    undoBtn.type = "button"; undoBtn.title = "Annuler le dernier ajout"; undoBtn.textContent = "↩︎";
+    undoBtn.addEventListener("click", function(){ undo(i); });
+    var delBtn = document.createElement("button");
+    delBtn.type = "button"; delBtn.title = "Supprimer"; delBtn.textContent = "✕";
+    delBtn.addEventListener("click", function(){ removePlayer(i); });
+    btns.appendChild(undoBtn); btns.appendChild(delBtn);
+    top.appendChild(nameInput); top.appendChild(btns);
+
+    var line = document.createElement("div");
+    line.className = "score-line";
+    var score = document.createElement("div");
+    score.className = "score"; score.textContent = p.score;
+    var delta = document.createElement("div");
+    delta.className = "delta";
+    var num = document.createElement("input");
+    num.type = "number"; num.inputMode = "numeric"; num.placeholder = "49";
+    num.addEventListener("keydown", function(ev){ if (ev.key === "Enter") addPoints(i); });
+    var addBtn = document.createElement("button");
+    addBtn.type = "button"; addBtn.textContent = "Ajouter";
+    addBtn.addEventListener("click", function(){ addPoints(i); });
+    delta.appendChild(num); delta.appendChild(addBtn);
+    line.appendChild(score); line.appendChild(delta);
+
+    var hist = document.createElement("div");
+    hist.className = "hist"; hist.textContent = p.hist.slice(-8).join(" · ");
+
+    d.appendChild(top); d.appendChild(line); d.appendChild(hist);
     box.appendChild(d);
   });
 }
-document.addEventListener('DOMContentLoaded', render);
+
+document.getElementById("addPlayerBtn").addEventListener("click", addPlayer);
+document.getElementById("newName").addEventListener("keydown", function(e){ if (e.key === "Enter") addPlayer(); });
+document.getElementById("resetAllBtn").addEventListener("click", function(){
+  if (confirm("Supprimer tous les joueurs ?")) { players = []; save(); }
+});
 render();
 </script>
 </body>
