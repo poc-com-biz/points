@@ -44,18 +44,30 @@
   <div id="empty" class="empty">Ajoutez des joueurs pour commencer.</div>
 </main>
 <script>
-let players = JSON.parse(localStorage.getItem('cp_players') || '[]');
-function save(){ localStorage.setItem('cp_players', JSON.stringify(players)); render(); }
+let players = [];
+try {
+  const raw = localStorage.getItem('cp_players') || '[]';
+  players = JSON.parse(raw);
+  if (!Array.isArray(players)) players = [];
+} catch (e) {
+  players = [];
+  try { localStorage.removeItem('cp_players'); } catch (e2) {}
+}
+function save(){
+  try { localStorage.setItem('cp_players', JSON.stringify(players)); } catch (e) {}
+  render();
+}
 function addPlayer(){
   const el = document.getElementById('newName');
-  const name = el.value.trim() || ('Joueur ' + (players.length + 1));
+  const name = (el && el.value.trim()) || ('Joueur ' + (players.length + 1));
   players.push({ name: name, score: 0, hist: [] });
-  el.value = '';
+  if (el) el.value = '';
   save();
 }
 function addPoints(i){
   const p = players[i];
   const el = document.getElementById('delta_' + i);
+  if (!p || !el) return;
   const n = parseInt(el.value, 10);
   if (isNaN(n)) return;
   p.score += n;
@@ -63,20 +75,39 @@ function addPoints(i){
   el.value = '';
   save();
 }
-function undo(i){ const p = players[i]; if(!p.hist.length) return; const last = p.hist.pop(); p.score -= parseInt(last, 10); save(); }
-function rename(i, v){ players[i].name = v || ('Joueur ' + (i + 1)); save(); }
-function removePlayer(i){ players.splice(i, 1); save(); }
-function resetAll(){ if(confirm('Supprimer tous les joueurs ?')){ players = []; save(); } }
+function undo(i){
+  const p = players[i];
+  if (!p || !p.hist.length) return;
+  const last = p.hist.pop();
+  p.score -= parseInt(last, 10);
+  save();
+}
+function rename(i, v){
+  if (players[i]) players[i].name = v || ('Joueur ' + (i + 1));
+  save();
+}
+function removePlayer(i){
+  players.splice(i, 1);
+  save();
+}
+function resetAll(){
+  if (confirm('Supprimer tous les joueurs ?')) { players = []; save(); }
+}
+function esc(s){
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+}
 function render(){
   const box = document.getElementById('players');
-  document.getElementById('empty').style.display = players.length ? 'none' : 'block';
+  const empty = document.getElementById('empty');
+  if (!box || !empty) return;
+  empty.style.display = players.length ? 'none' : 'block';
   box.innerHTML = '';
   players.forEach(function(p, i){
     const d = document.createElement('div');
     d.className = 'player';
     d.innerHTML =
       '<div class="player-top">' +
-        '<input class="player-name" value="' + p.name.replace(/"/g, '&quot;') + '" onchange="rename(' + i + ', this.value)">' +
+        '<input class="player-name" value="' + esc(p.name) + '" onchange="rename(' + i + ', this.value)">' +
         '<div class="small-btns">' +
           '<button onclick="undo(' + i + ')" title="Annuler le dernier ajout">&#8617;</button>' +
           '<button onclick="removePlayer(' + i + ')" title="Supprimer">&#10005;</button>' +
@@ -85,7 +116,7 @@ function render(){
       '<div class="score-line">' +
         '<div class="score">' + p.score + '</div>' +
         '<div class="delta">' +
-          '<input id="delta_' + i + '" type="number" inputmode="numeric" placeholder="49" onkeydown="if(event.key==='Enter')addPoints(' + i + ')">' +
+          '<input id="delta_' + i + '" type="number" inputmode="numeric" placeholder="49" onkeydown="if(event.key===\'Enter\')addPoints(' + i + ')">' +
           '<button onclick="addPoints(' + i + ')">Ajouter</button>' +
         '</div>' +
       '</div>' +
@@ -93,6 +124,7 @@ function render(){
     box.appendChild(d);
   });
 }
+document.addEventListener('DOMContentLoaded', render);
 render();
 </script>
 </body>
