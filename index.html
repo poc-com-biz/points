@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compteur de points</title>
+<style>
+  :root { --bg:#f4f5fb; --card:#fff; --ink:#1c2033; --muted:#6b7185; --accent:#5b6cff; --danger:#e5484d; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { background:var(--bg); color:var(--ink); min-height:100vh; padding:16px; }
+  header { max-width:720px; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  h1 { font-size:1.3rem; }
+  header button { border:1px solid #f3c1c3; color:var(--danger); background:var(--card); padding:8px 12px; border-radius:10px; cursor:pointer; font-size:.9rem; }
+  main { max-width:720px; margin:0 auto; display:grid; gap:12px; }
+  .add-bar { display:flex; gap:8px; }
+  .add-bar input { flex:1; padding:10px 12px; border:1px solid #d6d9e4; border-radius:10px; font-size:1rem; }
+  .add-bar button { background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-size:1rem; }
+  .player { background:var(--card); border:1px solid #e3e5ef; border-radius:14px; padding:14px; }
+  .player-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .player-name { font-weight:600; border:none; background:transparent; font-size:1.05rem; width:60%; font-family:inherit; }
+  .player-name:focus { outline:none; border-bottom:1px dashed var(--muted); }
+  .score-line { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .score { font-size:2.2rem; font-weight:700; min-width:2ch; text-align:center; }
+  .delta { display:flex; gap:6px; flex:1; max-width:280px; margin-left:auto; }
+  .delta input { padding:10px; border:1px solid #d6d9e4; border-radius:10px; font-size:1.1rem; text-align:center; width:90px; }
+  .delta button { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:10px 14px; cursor:pointer; font-size:1rem; }
+  .small-btns { display:flex; gap:6px; }
+  .small-btns button { border:1px solid #d6d9e4; background:transparent; border-radius:8px; padding:4px 8px; cursor:pointer; }
+  .empty { text-align:center; color:var(--muted); padding:32px 0; }
+  .hist { color:var(--muted); font-size:.8rem; margin-top:8px; min-height:1em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎯 Compteur de points</h1>
+  <button onclick="resetAll()">Tout supprimer</button>
+</header>
+<main>
+  <div class="add-bar">
+    <input id="newName" placeholder="Nom du joueur" onkeydown="if(event.key==='Enter')addPlayer()">
+    <button onclick="addPlayer()">+ Joueur</button>
+  </div>
+  <div id="players"></div>
+  <div id="empty" class="empty">Ajoutez des joueurs pour commencer.</div>
+</main>
+<script>
+let players = JSON.parse(localStorage.getItem('cp_players') || '[]');
+function save(){ localStorage.setItem('cp_players', JSON.stringify(players)); render(); }
+function addPlayer(){
+  const el = document.getElementById('newName');
+  const name = el.value.trim() || ('Joueur ' + (players.length + 1));
+  players.push({ name: name, score: 0, hist: [] });
+  el.value = '';
+  save();
+}
+function addPoints(i){
+  const p = players[i];
+  const el = document.getElementById('delta_' + i);
+  const n = parseInt(el.value, 10);
+  if (isNaN(n)) return;
+  p.score += n;
+  p.hist.push((n > 0 ? '+' : '') + n);
+  el.value = '';
+  save();
+}
+function undo(i){ const p = players[i]; if(!p.hist.length) return; const last = p.hist.pop(); p.score -= parseInt(last, 10); save(); }
+function rename(i, v){ players[i].name = v || ('Joueur ' + (i + 1)); save(); }
+function removePlayer(i){ players.splice(i, 1); save(); }
+function resetAll(){ if(confirm('Supprimer tous les joueurs ?')){ players = []; save(); } }
+function render(){
+  const box = document.getElementById('players');
+  document.getElementById('empty').style.display = players.length ? 'none' : 'block';
+  box.innerHTML = '';
+  players.forEach(function(p, i){
+    const d = document.createElement('div');
+    d.className = 'player';
+    d.innerHTML =
+      '<div class="player-top">' +
+        '<input class="player-name" value="' + p.name.replace(/"/g, '&quot;') + '" onchange="rename(' + i + ', this.value)">' +
+        '<div class="small-btns">' +
+          '<button onclick="undo(' + i + ')" title="Annuler le dernier ajout">&#8617;</button>' +
+          '<button onclick="removePlayer(' + i + ')" title="Supprimer">&#10005;</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="score-line">' +
+        '<div class="score">' + p.score + '</div>' +
+        '<div class="delta">' +
+          '<input id="delta_' + i + '" type="number" inputmode="numeric" placeholder="49" onkeydown="if(event.key==='Enter')addPoints(' + i + ')">' +
+          '<button onclick="addPoints(' + i + ')">Ajouter</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hist">' + p.hist.slice(-8).join(' &#183; ') + '</div>';
+    box.appendChild(d);
+  });
+}
+render();
+</script>
+</body>
+</html>
