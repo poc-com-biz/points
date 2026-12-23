@@ -70,9 +70,7 @@ function addPlayer(){
   if (el) el.value = "";
   save();
 }
-function addPoints(i){
-  var p = players[i];
-  var el = document.getElementById("delta_" + i);
+function addPoints(p, el){
   if (!p || !el) return;
   var n = parseInt(el.value, 10);
   if (isNaN(n)) return;
@@ -134,10 +132,10 @@ function render(){
     delta.className = "delta";
     var num = document.createElement("input");
     num.type = "number"; num.inputMode = "numeric"; num.placeholder = "49";
-    num.addEventListener("keydown", function(ev){ if (ev.key === "Enter") addPoints(i); });
+    num.addEventListener("keydown", function(ev){ if (ev.key === "Enter") addPoints(p, num); });
     var addBtn = document.createElement("button");
     addBtn.type = "button"; addBtn.textContent = "Ajouter";
-    addBtn.addEventListener("click", function(){ addPoints(i); });
+    addBtn.addEventListener("click", function(){ addPoints(p, num); });
     delta.appendChild(num); delta.appendChild(addBtn);
     line.appendChild(score); line.appendChild(delta);
 
