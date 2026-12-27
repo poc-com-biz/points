@@ -10,7 +10,8 @@
   body { background:var(--bg); color:var(--ink); min-height:100vh; padding:16px; }
   header { max-width:720px; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
   h1 { font-size:1.3rem; }
-  header button { border:1px solid #f3c1c3; color:var(--danger); background:var(--card); padding:8px 12px; border-radius:10px; cursor:pointer; font-size:.9rem; }
+  header button { border:1px solid #d6d9e4; color:var(--ink); background:var(--card); padding:8px 12px; border-radius:10px; cursor:pointer; font-size:.9rem; }
+  header button.danger { border-color:#f3c1c3; color:var(--danger); }
   main { max-width:720px; margin:0 auto; display:grid; gap:12px; }
   .add-bar { display:flex; gap:8px; }
   .add-bar input { flex:1; padding:10px 12px; border:1px solid #d6d9e4; border-radius:10px; font-size:1rem; }
@@ -19,6 +20,7 @@
   .player-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
   .player-name { font-weight:600; border:none; background:transparent; font-size:1.05rem; width:60%; font-family:inherit; }
   .player-name:focus { outline:none; border-bottom:1px dashed var(--muted); }
+  .wins { display:inline-block; background:#f0f2ff; color:var(--accent); border-radius:999px; padding:2px 10px; font-size:.75rem; font-weight:600; margin-left:8px; white-space:nowrap; }
   .score-line { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .score { font-size:2.2rem; font-weight:700; min-width:2ch; text-align:center; }
   .delta { display:flex; gap:6px; flex:1; max-width:280px; margin-left:auto; }
@@ -35,7 +37,10 @@
 <div id="err"></div>
 <header>
   <h1>Compteur de points</h1>
-  <button id="resetAllBtn" type="button">Tout supprimer</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button id="newGameBtn" type="button">Nouvelle partie</button>
+    <button id="resetAllBtn" type="button" class="danger">Tout supprimer</button>
+  </div>
 </header>
 <main>
   <div class="add-bar">
@@ -44,7 +49,7 @@
   </div>
   <div id="players"></div>
   <div id="empty" class="empty">Ajoutez des joueurs pour commencer.</div>
-  <p id="version" style="text-align:center;color:var(--muted);font-size:.75rem;margin-top:16px;">v4</p>
+  <p id="version" style="text-align:center;color:var(--muted);font-size:.75rem;margin-top:16px;">v5</p>
 </main>
 <script>
 "use strict";
@@ -57,7 +62,9 @@ var players = [];
 try {
   var raw = localStorage.getItem("cp_players") || "[]";
   var parsed = JSON.parse(raw);
-  if (Array.isArray(parsed)) players = parsed;
+  if (Array.isArray(parsed)) players = parsed.map(function(p){
+    return { name: p.name, score: p.score || 0, hist: Array.isArray(p.hist) ? p.hist : [], wins: p.wins || 0 };
+  });
 } catch (e) { players = []; }
 
 function save(){
@@ -67,7 +74,7 @@ function save(){
 function addPlayer(){
   var el = document.getElementById("newName");
   var name = (el && el.value.trim()) || ("Joueur " + (players.length + 1));
-  players.push({ name: name, score: 0, hist: [] });
+  players.push({ name: name, score: 0, hist: [], wins: 0 });
   if (el) el.value = "";
   save();
 }
@@ -94,6 +101,20 @@ function removePlayer(i){
   players.splice(i, 1);
   save();
 }
+function newGame(){
+  if (!players.length) return;
+  var max = players[0].score;
+  players.forEach(function(p){ if (p.score > max) max = p.score; });
+  var winners = players.filter(function(p){ return p.score === max; });
+  var label = winners.map(function(w){ return w.name; }).join(", ");
+  var msg = "Nouvelle partie ? Les scores seront remis à zéro";
+  if (max !== 0) msg += ". Vainqueur" + (winners.length > 1 ? "s" : "") + " : " + label + " (+1 partie gagnée)";
+  msg += ".";
+  if (!confirm(msg)) return;
+  if (max !== 0) winners.forEach(function(w){ w.wins = (w.wins || 0) + 1; });
+  players.forEach(function(p){ p.score = 0; p.hist = []; });
+  save();
+}
 function esc(s){
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 }
@@ -110,10 +131,22 @@ function render(){
 
     var top = document.createElement("div");
     top.className = "player-top";
+    var nameWrap = document.createElement("div");
+    nameWrap.style.display = "flex";
+    nameWrap.style.alignItems = "center";
+    nameWrap.style.flex = "1";
+    nameWrap.style.minWidth = "0";
     var nameInput = document.createElement("input");
     nameInput.className = "player-name";
     nameInput.value = p.name;
     nameInput.addEventListener("change", function(){ rename(i, nameInput.value); });
+    nameWrap.appendChild(nameInput);
+    if (p.wins > 0) {
+      var wins = document.createElement("span");
+      wins.className = "wins";
+      wins.textContent = "🏆 " + p.wins + (p.wins > 1 ? " parties" : " partie");
+      nameWrap.appendChild(wins);
+    }
     var btns = document.createElement("div");
     btns.className = "small-btns";
     var undoBtn = document.createElement("button");
@@ -123,7 +156,7 @@ function render(){
     delBtn.type = "button"; delBtn.title = "Supprimer"; delBtn.textContent = "✕";
     delBtn.addEventListener("click", function(){ removePlayer(i); });
     btns.appendChild(undoBtn); btns.appendChild(delBtn);
-    top.appendChild(nameInput); top.appendChild(btns);
+    top.appendChild(nameWrap); top.appendChild(btns);
 
     var line = document.createElement("div");
     line.className = "score-line";
@@ -150,6 +183,7 @@ function render(){
 
 document.getElementById("addPlayerBtn").addEventListener("click", addPlayer);
 document.getElementById("newName").addEventListener("keydown", function(e){ if (e.key === "Enter") addPlayer(); });
+document.getElementById("newGameBtn").addEventListener("click", newGame);
 document.getElementById("resetAllBtn").addEventListener("click", function(){
   if (confirm("Supprimer tous les joueurs ?")) { players = []; save(); }
 });
